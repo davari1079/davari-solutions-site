@@ -45,24 +45,27 @@ function CredentialsPage() {
       type: "Capability Statement",
       description:
         "Engineering services, lighting systems, diagnostics, failure analysis, testing, and technical reporting.",
-      action: "View Capability Statement",
+      documentLabel: "Capability Statement",
       href: "/documents/DavAri_Engineering_Capability_Statement.pdf",
+      filename: "DavAri_Engineering_Capability_Statement.pdf",
     },
     {
       title: "Website, App & Technology Support",
       type: "Capability Statement",
       description:
         "Website development, app support, workflows, dashboards, implementation, and practical technology support.",
-      action: "View Capability Statement",
+      documentLabel: "Capability Statement",
       href: "/documents/DavAri_Technology_Capability_Statement.pdf",
+      filename: "DavAri_Technology_Capability_Statement.pdf",
     },
     {
       title: "David Clayton",
       type: "Professional Résumé",
       description:
         "Engineering, quality management, failure analysis, technical leadership, and professional experience.",
-      action: "View Résumé",
+      documentLabel: "Résumé",
       href: "/documents/David_Clayton_Resume.pdf",
+      filename: "David_Clayton_Resume.pdf",
     },
   ];
 
@@ -153,15 +156,25 @@ function CredentialsPage() {
               <p className="mt-4 flex-1 text-base leading-7 text-slate-300">
                 {document.description}
               </p>
-              <a
-                href={document.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${document.action}: ${document.title}`}
-                className="mt-7 inline-flex min-h-12 items-center justify-center rounded-2xl bg-cyan-300 px-5 py-3 text-center font-semibold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-              >
-                {document.action}
-              </a>
+              <div className="mt-7 grid grid-cols-2 gap-3">
+                <a
+                  href={document.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`View ${document.documentLabel}: ${document.title}`}
+                  className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-cyan-300 px-4 py-3 text-center font-semibold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                >
+                  View
+                </a>
+                <a
+                  href={document.href}
+                  download={document.filename}
+                  aria-label={`Download ${document.documentLabel}: ${document.title}`}
+                  className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-3 text-center font-semibold text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+                >
+                  Download
+                </a>
+              </div>
             </article>
           ))}
         </section>
