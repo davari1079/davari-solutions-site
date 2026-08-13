@@ -1,0 +1,59 @@
+{
+  "rewrites": [
+    {
+      "source": "/credentials",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/credentials/",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/credentials",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/credentials/",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/documents/DavAri_Engineering_Capability_Statement.pdf",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/documents/DavAri_Technology_Capability_Statement.pdf",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/documents/David_Clayton_Resume.pdf",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    }
+  ]
+}

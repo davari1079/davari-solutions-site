@@ -38,6 +38,151 @@ function FullLogo({ className = "w-[240px] md:w-[280px]" }) {
   );
 }
 
+function CredentialsPage() {
+  const documents = [
+    {
+      title: "Engineering & Lighting Systems",
+      type: "Capability Statement",
+      description:
+        "Engineering services, lighting systems, diagnostics, failure analysis, testing, and technical reporting.",
+      action: "View Capability Statement",
+      href: "/documents/DavAri_Engineering_Capability_Statement.pdf",
+    },
+    {
+      title: "Website, App & Technology Support",
+      type: "Capability Statement",
+      description:
+        "Website development, app support, workflows, dashboards, implementation, and practical technology support.",
+      action: "View Capability Statement",
+      href: "/documents/DavAri_Technology_Capability_Statement.pdf",
+    },
+    {
+      title: "David Clayton",
+      type: "Professional Résumé",
+      description:
+        "Engineering, quality management, failure analysis, technical leadership, and professional experience.",
+      action: "View Résumé",
+      href: "/documents/David_Clayton_Resume.pdf",
+    },
+  ];
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    const metaUpdates = [
+      ["description", "DavAri Solutions capability statements and professional credentials."],
+      ["robots", "noindex, nofollow, noarchive"],
+    ];
+    const previousMeta = metaUpdates.map(([name, content]) => {
+      let element = document.querySelector(`meta[name="${name}"]`);
+      const existed = Boolean(element);
+      const previousContent = element?.getAttribute("content") ?? null;
+
+      if (!element) {
+        element = document.createElement("meta");
+        element.setAttribute("name", name);
+        document.head.appendChild(element);
+      }
+
+      element.setAttribute("content", content);
+      return { element, existed, previousContent };
+    });
+
+    document.title = "Credentials | DavAri Solutions";
+
+    return () => {
+      document.title = previousTitle;
+      previousMeta.forEach(({ element, existed, previousContent }) => {
+        if (!existed) {
+          element.remove();
+        } else if (previousContent === null) {
+          element.removeAttribute("content");
+        } else {
+          element.setAttribute("content", previousContent);
+        }
+      });
+    };
+  }, []);
+
+  return (
+    <div className="relative min-h-screen overflow-x-hidden bg-[#020817] text-white">
+      <ThemedPageBackground image={TECH_THEME_IMAGE} />
+
+      <header className="border-b border-white/10 bg-slate-950/75 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4 sm:px-6 lg:px-8">
+          <ShieldLogo className="h-11 w-11 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-base font-semibold tracking-wide text-white sm:text-lg">
+              DavAri Solutions
+            </div>
+            <div className="text-[9px] uppercase tracking-[0.24em] text-slate-400 sm:text-[10px] sm:tracking-[0.35em]">
+              Engineering Insight. Strategic Solutions.
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+        <section aria-labelledby="credentials-heading" className="text-center">
+          <FullLogo className="mx-auto w-[220px] sm:w-[280px]" />
+          <div className="mx-auto mt-8 inline-flex rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-medium uppercase tracking-[0.22em] text-cyan-200">
+            Professional Documents
+          </div>
+          <h1
+            id="credentials-heading"
+            className="mx-auto mt-5 max-w-4xl text-3xl font-semibold leading-tight text-white sm:text-4xl lg:text-5xl"
+          >
+            Credentials &amp; Capability Statements
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">
+            Select a document to view DavAri Solutions capabilities and professional experience.
+          </p>
+        </section>
+
+        <section aria-label="Available professional documents" className="mt-10 grid gap-5 lg:mt-14 lg:grid-cols-3">
+          {documents.map((document) => (
+            <article
+              key={document.href}
+              className="flex min-w-0 flex-col rounded-[2rem] border border-white/10 bg-slate-900/80 p-6 shadow-[0_18px_60px_rgba(2,8,23,0.45)] backdrop-blur-sm sm:p-7"
+            >
+              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
+                {document.type}
+              </div>
+              <h2 className="mt-3 text-2xl font-semibold leading-snug text-white">
+                {document.title}
+              </h2>
+              <p className="mt-4 flex-1 text-base leading-7 text-slate-300">
+                {document.description}
+              </p>
+              <a
+                href={document.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${document.action}: ${document.title}`}
+                className="mt-7 inline-flex min-h-12 items-center justify-center rounded-2xl bg-cyan-300 px-5 py-3 text-center font-semibold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+              >
+                {document.action}
+              </a>
+            </article>
+          ))}
+        </section>
+
+        <div className="mt-12 text-center">
+          <a
+            href="https://davarisolutions.com/"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-300/10 px-5 py-2.5 text-sm font-medium text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+          >
+            Visit DavAri Solutions
+          </a>
+        </div>
+      </main>
+
+      <footer className="border-t border-white/10 px-5 py-6 text-center text-sm text-slate-400 sm:px-6">
+        DavAri Solutions • Engineering Insight. Strategic Solutions.
+      </footer>
+    </div>
+  );
+}
+
 function DownloadCIFButton({ variant = "primary" }) {
   const baseClass =
     "inline-flex items-center justify-center rounded-2xl px-6 py-3 font-medium transition hover:scale-[1.02]";
@@ -769,6 +914,9 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
 }
 
 export default function App() {
+  const isCredentialsPath = ["/credentials", "/credentials/"].includes(
+    window.location.pathname,
+  );
   const [transition, setTransition] = useState({
     open: true,
     label: "DavAri Solutions",
@@ -918,6 +1066,10 @@ export default function App() {
       setTransition((prev) => ({ ...prev, open: false }));
     }, 980);
   };
+
+  if (isCredentialsPath) {
+    return <CredentialsPage />;
+  }
 
   if (showIntake) {
     return (
