@@ -738,7 +738,6 @@ function TechSolutionsPage({
   onNavigateHome,
   onOpenTech,
   onContact,
-  onEngineeringContact,
 }) {
   const techServices = [
     {
@@ -857,12 +856,6 @@ function TechSolutionsPage({
                 className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300"
               >
                 Contact DavAri
-              </button>
-              <button
-                onClick={onEngineeringContact}
-                className="rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-3 font-medium text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950"
-              >
-                ENG Solutions Inquiry
               </button>
             </div>
           </div>
@@ -1190,7 +1183,6 @@ export default function App() {
         onNavigateHome={navigateHomeSection}
         onOpenTech={openTechSolutions}
         onContact={() => openTechSolutions("tech-contact", "Contact")}
-        onEngineeringContact={() => navigateHomeSection("contact", "ENG Solutions Inquiry")}
       />
     );
   }
@@ -1312,12 +1304,6 @@ export default function App() {
                   className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300"
                 >
                   Explore Services
-                </button>
-                <button
-                  onClick={() => openTechSolutions("tech-contact", "TECH Solutions Inquiry")}
-                  className="rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-3 font-medium text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950"
-                >
-                  TECH Solutions Inquiry
                 </button>
               </div>
 
