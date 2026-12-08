@@ -733,7 +733,13 @@ function IntakeWorkflow({ onBack }) {
 
 
 
-function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) {
+function TechSolutionsPage({
+  navItems,
+  onNavigateHome,
+  onOpenTech,
+  onContact,
+  onEngineeringContact,
+}) {
   const techServices = [
     {
       title: "Website Building",
@@ -773,7 +779,15 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
             {navItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => item.page ? onOpenTech() : onNavigateHome(item.id, item.label)}
+                onClick={() => {
+                  if (item.id === "contact") {
+                    onContact();
+                  } else if (item.page) {
+                    onOpenTech();
+                  } else {
+                    onNavigateHome(item.id, item.label);
+                  }
+                }}
                 className={`text-sm transition ${item.page ? "text-cyan-300" : "text-slate-300 hover:text-cyan-300"}`}
               >
                 {item.label}
@@ -792,7 +806,15 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
             {navItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => item.page ? onOpenTech() : onNavigateHome(item.id, item.label)}
+                onClick={() => {
+                  if (item.id === "contact") {
+                    onContact();
+                  } else if (item.page) {
+                    onOpenTech();
+                  } else {
+                    onNavigateHome(item.id, item.label);
+                  }
+                }}
                 className={`shrink-0 rounded-full border px-4 py-2 text-sm transition ${item.page ? "border-cyan-300/40 bg-cyan-300/15 text-cyan-200" : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-cyan-300/40 hover:text-cyan-300"}`}
               >
                 {item.label}
@@ -825,16 +847,22 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <a
-                href="mailto:info@davarisolutions.com?subject=TECH Solutions Inquiry"
+                href="mailto:info@davarisolutions.com?subject=TECH%20Solutions%20Inquiry"
                 className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 shadow-[0_0_36px_rgba(125,211,252,0.18)] transition hover:scale-[1.02]"
               >
                 Email Us
               </a>
               <button
-                onClick={() => onNavigateHome("contact", "Contact")}
+                onClick={onContact}
                 className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300"
               >
                 Contact DavAri
+              </button>
+              <button
+                onClick={onEngineeringContact}
+                className="rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-3 font-medium text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950"
+              >
+                ENG Solutions Inquiry
               </button>
             </div>
           </div>
@@ -904,7 +932,7 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
           </div>
         </section>
 
-        <section className="pb-24">
+        <section id="tech-contact" className="scroll-mt-40 pb-24 md:scroll-mt-24">
           <div className="mx-auto max-w-6xl px-6 lg:px-8">
             <div className="rounded-[2.5rem] border border-cyan-300/20 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 p-10 shadow-[0_18px_80px_rgba(2,8,23,0.5)]">
               <div className="max-w-3xl">
@@ -914,8 +942,8 @@ function TechSolutionsPage({ navItems, onNavigateHome, onOpenTech, onContact }) 
                   Whether the need is a new website, a simple app, or help making technology easier to use, the first step is a practical conversation about the goal and the cleanest path forward.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-4">
-                  <a href="mailto:info@davarisolutions.com?subject=TECH Solutions Inquiry" className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]">Email Us</a>
-                  <a href="tel:+14049535222" className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Call Us</a>
+                  <a href="mailto:info@davarisolutions.com?subject=TECH%20Solutions%20Inquiry" className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]">Email Us</a>
+                  <a href="tel:+17709136865" className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Call Us</a>
                 </div>
               </div>
             </div>
@@ -934,8 +962,12 @@ export default function App() {
     open: true,
     label: "DavAri Solutions",
   });
-  const [showIntake, setShowIntake] = useState(false);
-  const [showTechSolutions, setShowTechSolutions] = useState(false);
+  const [showIntake, setShowIntake] = useState(() =>
+    window.location.hash === "#cif" || window.location.hash.startsWith("#cif-page-"),
+  );
+  const [showTechSolutions, setShowTechSolutions] = useState(() =>
+    ["#tech-solutions", "#tech-contact"].includes(window.location.hash),
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1006,7 +1038,9 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const isCifRoute = window.location.hash === "#cif" || window.location.hash.startsWith("#cif-page-");
-      const isTechRoute = window.location.hash === "#tech-solutions";
+      const isTechRoute = ["#tech-solutions", "#tech-contact"].includes(
+        window.location.hash,
+      );
       setShowIntake(isCifRoute);
       setShowTechSolutions(isTechRoute);
     };
@@ -1015,6 +1049,27 @@ export default function App() {
     handlePopState();
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (showIntake) return undefined;
+
+    const targetId = window.location.hash.slice(1);
+    if (!targetId || targetId === "tech-solutions") {
+      if (showTechSolutions && targetId === "tech-solutions") {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({
+        behavior: "auto",
+        block: "start",
+      });
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [showIntake, showTechSolutions]);
 
   const openIntake = () => {
     setShowTechSolutions(false);
@@ -1033,15 +1088,25 @@ export default function App() {
     setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
   };
 
-  const openTechSolutions = () => {
-    setTransition({ open: true, label: "TECH Solutions" });
+  const openTechSolutions = (targetId = "tech-solutions", label = "TECH Solutions") => {
+    setTransition({ open: true, label });
     setShowIntake(false);
     setTimeout(() => {
       setShowTechSolutions(true);
-      if (window.location.hash !== "#tech-solutions") {
-        window.history.pushState({ view: "tech-solutions" }, "", "#tech-solutions");
+      const targetHash = `#${targetId}`;
+      if (window.location.hash !== targetHash) {
+        window.history.pushState({ view: targetId }, "", targetHash);
       }
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (targetId === "tech-solutions") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        setTimeout(() => {
+          document.getElementById(targetId)?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }, 50);
+      }
     }, 380);
     setTimeout(() => {
       setTransition((prev) => ({ ...prev, open: false }));
@@ -1052,8 +1117,13 @@ export default function App() {
     setTransition({ open: true, label });
     setShowIntake(false);
     setShowTechSolutions(false);
-    if (window.location.hash) {
-      window.history.pushState({}, "", window.location.pathname + window.location.search);
+    const targetHash = id === "top" ? "" : `#${id}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(
+        { view: id },
+        "",
+        `${window.location.pathname}${window.location.search}${targetHash}`,
+      );
     }
     setTimeout(() => {
       if (id === "top") {
@@ -1069,6 +1139,14 @@ export default function App() {
 
   const startTransition = (id, label) => {
     setTransition({ open: true, label });
+    const targetHash = id === "top" ? "" : `#${id}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(
+        { view: id },
+        "",
+        `${window.location.pathname}${window.location.search}${targetHash}`,
+      );
+    }
     setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({
         behavior: "smooth",
@@ -1111,7 +1189,8 @@ export default function App() {
         navItems={navItems}
         onNavigateHome={navigateHomeSection}
         onOpenTech={openTechSolutions}
-        onContact={() => navigateHomeSection("contact", "Contact")}
+        onContact={() => openTechSolutions("tech-contact", "Contact")}
+        onEngineeringContact={() => navigateHomeSection("contact", "ENG Solutions Inquiry")}
       />
     );
   }
@@ -1233,6 +1312,12 @@ export default function App() {
                   className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300"
                 >
                   Explore Services
+                </button>
+                <button
+                  onClick={() => openTechSolutions("tech-contact", "TECH Solutions Inquiry")}
+                  className="rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-6 py-3 font-medium text-cyan-200 transition hover:bg-cyan-300 hover:text-slate-950"
+                >
+                  TECH Solutions Inquiry
                 </button>
               </div>
 
@@ -1448,7 +1533,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="contact" className="pb-24">
+        <section id="contact" className="scroll-mt-40 pb-24 md:scroll-mt-24">
           <div className="mx-auto max-w-6xl px-6 lg:px-8">
             <div className="rounded-[2.5rem] border border-cyan-300/20 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 p-10 shadow-[0_18px_80px_rgba(2,8,23,0.5)]">
               <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
@@ -1460,7 +1545,7 @@ export default function App() {
                   <div className="mb-3 text-sm uppercase tracking-[0.35em] text-cyan-300">
                     CONTACT{" "}
                     <span className="normal-case tracking-normal text-sm text-slate-400">
-                      - info@davarisolutions.com / (404)-953-5222
+                      - info@davarisolutions.com / (770)-913-6865
                     </span>
                   </div>
                   <h2 className="text-3xl font-semibold md:text-4xl">
@@ -1475,13 +1560,13 @@ export default function App() {
 
                   <div className="mt-8 flex flex-wrap gap-4">
                     <a
-                      href="mailto:info@davarisolutions.com"
+                      href="mailto:info@davarisolutions.com?subject=ENG%20Solutions%20Inquiry"
                       className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]"
                     >
                       Email Us
                     </a>
                     <a
-                      href="tel:+14049535222"
+                      href="tel:+17709136865"
                       className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300"
                     >
                       Call Us
