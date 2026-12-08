@@ -29,21 +29,24 @@ test("main contact controls navigate to the Engineering contact section", async 
   await expect(page.locator("#contact")).toBeInViewport();
 });
 
-test("Engineering and TECH cross-navigation targets the correct contact sections", async ({ page }) => {
-  await page.goto("/");
-  await waitForInitialTransition(page);
+for (const { label, width, height } of [
+  { label: "desktop", width: 1280, height: 720 },
+  { label: "mobile", width: 390, height: 844 },
+]) {
+  test(`NAV-03 and NAV-04: neither inquiry navigation button appears on either page (${label})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
 
-  await page.getByRole("button", { name: "TECH Solutions Inquiry", exact: true }).click();
-  await expect(page).toHaveURL(/#tech-contact$/);
-  await expect(page.locator("#tech-contact")).toBeInViewport();
-  await expect(page.getByText("Start a TECH Solutions conversation")).toBeVisible();
-
-  await page.goto("/#tech-solutions");
-  await waitForInitialTransition(page);
-  await page.getByRole("button", { name: "ENG Solutions Inquiry", exact: true }).click();
-  await expect(page).toHaveURL(/#contact$/);
-  await expect(page.locator("#contact")).toBeInViewport();
-});
+    for (const [route, heroHeading] of [
+      ["/", /Independent technical support for lighting system failures/],
+      ["/#tech-solutions", /TECH Solutions for businesses and people/],
+    ]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { level: 1, name: heroHeading })).toBeVisible();
+      await waitForInitialTransition(page);
+      await expect(page.getByText(/^(ENG|TECH) Solutions Inquiry$/, { exact: true })).toHaveCount(0);
+    }
+  });
+}
 
 test("TECH contact controls stay on the TECH page", async ({ page }) => {
   await page.goto("/#tech-solutions");
@@ -82,29 +85,38 @@ test("email subjects and telephone links match the approved configuration", asyn
 test("Back, Forward, refresh, and direct contact links preserve page and destination", async ({ page }) => {
   await page.goto("/");
   await waitForInitialTransition(page);
-  await page.getByRole("button", { name: "TECH Solutions Inquiry", exact: true }).click();
-  await expect(page).toHaveURL(/#tech-contact$/);
-
-  await page.getByRole("button", { name: "ENG Solutions Inquiry", exact: true }).click();
+  const desktopNav = page.locator("header nav").first();
+  await desktopNav.getByRole("button", { name: "Contact", exact: true }).click();
   await expect(page).toHaveURL(/#contact$/);
+  await expect(page.locator("#contact")).toBeInViewport();
+
+  await desktopNav.getByRole("button", { name: "TECH Solutions", exact: true }).click();
+  await expect(page).toHaveURL(/#tech-solutions$/);
+  await expect(page.getByRole("heading", { level: 1, name: /TECH Solutions for businesses and people/ })).toBeVisible();
+  await desktopNav.getByRole("button", { name: "Contact", exact: true }).click();
+  await expect(page).toHaveURL(/#tech-contact$/);
+  await expect(page.locator("#tech-contact")).toBeInViewport();
 
   await page.goBack();
-  await expect(page).toHaveURL(/#tech-contact$/);
-  await expect(page.getByText("Start a TECH Solutions conversation")).toBeVisible();
-  await expect(page.locator("#tech-contact")).toBeInViewport();
-
-  await page.goForward();
+  await expect(page).toHaveURL(/#tech-solutions$/);
+  await page.goBack();
   await expect(page).toHaveURL(/#contact$/);
   await expect(page.locator("#contact")).toBeInViewport();
 
-  await page.reload();
-  await waitForInitialTransition(page);
-  await expect(page.locator("#contact")).toBeInViewport();
-
-  await page.goto("/#tech-contact");
-  await waitForInitialTransition(page);
-  await expect(page.getByText("Start a TECH Solutions conversation")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/#tech-solutions$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#tech-contact$/);
   await expect(page.locator("#tech-contact")).toBeInViewport();
+
+  for (const target of ["#contact", "#tech-contact"]) {
+    await page.goto(`/${target}`);
+    await waitForInitialTransition(page);
+    await expect(page.locator(target)).toBeInViewport();
+    await page.reload();
+    await waitForInitialTransition(page);
+    await expect(page.locator(target)).toBeInViewport();
+  }
 });
 
 test("mobile navigation reaches both contact destinations without horizontal layout overflow", async ({ page }) => {
