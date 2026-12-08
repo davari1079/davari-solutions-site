@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { initialCifData, readCifDraft, removeCifDraft, writeCifDraft } from "./cifDraft";
 
 const LIGHTING_THEME_IMAGE = "/lighting_theme.webp";
 const TECH_THEME_IMAGE = "/tech_theme.webp";
@@ -230,53 +231,6 @@ function CompleteCIFButton({ onClick, variant = "primary" }) {
   );
 }
 
-const initialCifData = {
-  companyName: "",
-  contactName: "",
-  preferredContact: "Email",
-  email: "",
-  phone: "",
-  fixtureManufacturer: "",
-  fixtureType: "",
-  fixtureModel: "",
-  fixtureInputVoltage: "",
-  ipRating: "",
-  controlType: "",
-  controlModel: "",
-  mountingType: "",
-  driverManufacturer: "",
-  driverOutputType: "",
-  driverModel: "",
-  driverOutput: "",
-  driverInputVoltage: "",
-  outputsPerDriver: "",
-  dimmingMethod: "",
-  ledForwardVoltage: "",
-  currentLimiting: "",
-  applicationConditions: [],
-  dailyHours: "",
-  geographicLocation: "",
-  issueTypes: [],
-  issueOther: "",
-  dateFirstObserved: "",
-  failureRate: "",
-  repeatable: "",
-  detailedDescription: "",
-  electricalInputVoltage: "",
-  groundingCondition: "",
-  lineFrequency: "",
-  recentElectricalEvents: [],
-  surgeProtection: "",
-  labTesting: "",
-  labResults: "",
-  replacementInstalled: "",
-  replacementResults: "",
-  requestedServices: [],
-  expectedTurnaround: "",
-  priority: "",
-  additionalNotes: "",
-};
-
 const voltageOptions = ["120V", "277V", "347V", "480V", "Universal 120-277V", "Unknown", "Other"];
 const recentElectricalEventOptions = ["None", "Power Surge", "Power Outage", "Storm / Lightning", "Breaker Trip", "Generator / Transfer Event", "Recent Electrical Work", "Control System Change", "Unknown", "Other"];
 
@@ -430,122 +384,267 @@ function CheckboxGroup({ label, name, values, onChange, options, required = fals
   );
 }
 
+const cifRequiredFields = [
+  ["companyName", "contactName", "email", "phone", "fixtureManufacturer", "fixtureType", "fixtureModel", "fixtureInputVoltage", "driverManufacturer", "driverOutputType", "driverModel", "driverInputVoltage"],
+  ["applicationConditions", "issueTypes", "dateFirstObserved", "repeatable", "detailedDescription", "electricalInputVoltage"],
+  ["labTesting", "replacementInstalled", "requestedServices", "expectedTurnaround", "priority"],
+];
+
+const cifStorageWarning = "Automatic saving is unavailable in this browser. You can still complete and submit the CIF, but your progress will not be saved if you leave or refresh the page.";
+const cifPrimary = "rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]";
+const cifSecondary = "rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300";
+
+function missingCifFields(answers, page) {
+  return cifRequiredFields[page].filter((name) => {
+    const value = answers[name];
+    return Array.isArray(value) ? value.length === 0 : !value.trim();
+  });
+}
+
+function firstIncompleteCifPage(answers, beforePage) {
+  return cifRequiredFields.findIndex((_, index) => index < beforePage && missingCifFields(answers, index).length > 0);
+}
+
+function setCifLocation(page, replace = false) {
+  const hash = page === null ? "#cif" : `#cif-page-${page + 1}`;
+  if (window.location.hash === hash) return;
+  if (replace) window.history.replaceState({ view: "cif", page }, "", hash);
+  else window.history.pushState({ view: "cif", page }, "", hash);
+}
+
+function focusCifError(field) {
+  requestAnimationFrame(() => {
+    const wrapper = document.getElementById(field);
+    wrapper?.querySelector("input, select, textarea")?.focus({ preventScroll: true });
+    wrapper?.scrollIntoView({ block: "center" });
+  });
+}
+
+function CifSaveStatus({ status, savedAt }) {
+  const labels = {
+    saving: "Saving…",
+    saved: "Progress saved",
+    restored: "Saved draft restored",
+    error: "Progress cannot be saved",
+  };
+  return (
+    <div role="status" aria-atomic="true" className="mt-2 text-sm text-cyan-200">
+      {labels[status]}
+      {savedAt && (
+        <span className="block text-xs text-slate-300">
+          Last saved: <time dateTime={savedAt}>{new Date(savedAt).toLocaleString()}</time>
+        </span>
+      )}
+    </div>
+  );
+}
+
 function IntakeWorkflow({ onBack }) {
+  const [storage, setStorage] = useState(readCifDraft);
+  const currentDraft = useRef(storage);
+  const [status, setStatus] = useState(() => ["invalid", "unavailable"].includes(storage.kind) ? "error" : null);
+  const statusTimer = useRef();
+  const hasStarted = useRef(false);
   const [started, setStarted] = useState(false);
   const [page, setPage] = useState(0);
   const [data, setData] = useState(initialCifData);
+  const answers = useRef(initialCifData);
   const [errors, setErrors] = useState({});
+  const [confirmFresh, setConfirmFresh] = useState(false);
+  const [confirmSending, setConfirmSending] = useState(false);
+  const [deletionError, setDeletionError] = useState(false);
+  const [sentConfirmed, setSentConfirmed] = useState(false);
+  const submissionPanel = useRef(null);
 
   useEffect(() => {
-    const handlePopState = () => {
-      const hash = window.location.hash;
-      if (hash === "#cif") {
-        setStarted(false);
-        setPage(0);
-        setErrors({});
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-      const pageMatch = hash.match(/^#cif-page-(\d)$/);
-      if (pageMatch) {
-        const nextPage = Math.min(2, Math.max(0, Number(pageMatch[1]) - 1));
-        setStarted(true);
-        setPage(nextPage);
-        setErrors({});
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    handlePopState();
-    return () => window.removeEventListener("popstate", handlePopState);
+    setCifLocation(null, true);
+    return () => clearTimeout(statusTimer.current);
   }, []);
 
-  const pushCifHistory = (nextPage, nextStarted = true) => {
-    const nextHash = nextStarted ? `#cif-page-${nextPage + 1}` : "#cif";
-    if (window.location.hash !== nextHash) {
-      window.history.pushState({ view: "cif", page: nextStarted ? nextPage : null }, "", nextHash);
+  function setDraft(next) {
+    currentDraft.current = next;
+    setStorage(next);
+  }
+
+  function saveDraft(nextAnswers, nextPage, scrollTop = 0) {
+    clearTimeout(statusTimer.current);
+    const { kind, raw } = currentDraft.current;
+    if (kind === "invalid" || kind === "unavailable") {
+      setStatus("error");
+      return;
     }
-  };
 
-  const update = (name, value) => {
-    setData((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: false }));
-  };
+    setStatus("saving");
+    try {
+      // localStorage writes synchronously so a close or refresh can't race a debounce.
+      setDraft(writeCifDraft(raw, nextAnswers, nextPage, scrollTop));
+      statusTimer.current = setTimeout(() => setStatus("saved"), 180);
+    } catch {
+      setStatus("error");
+    }
+  }
 
-  const pageRequired = [
-    ["companyName", "contactName", "email", "phone", "fixtureManufacturer", "fixtureType", "fixtureModel", "fixtureInputVoltage", "driverManufacturer", "driverOutputType", "driverModel", "driverInputVoltage"],
-    ["applicationConditions", "issueTypes", "dateFirstObserved", "repeatable", "detailedDescription", "electricalInputVoltage"],
-    ["labTesting", "replacementInstalled", "requestedServices", "expectedTurnaround", "priority"],
-  ];
+  function showPage(nextPage, { replace = false, scrollTop = 0 } = {}) {
+    setStarted(true);
+    setPage(nextPage);
+    setCifLocation(nextPage, replace);
+    requestAnimationFrame(() => window.scrollTo({ top: scrollTop, behavior: "instant" }));
+  }
 
-  const labelMap = {
-    companyName: "Company Name",
-    contactName: "Contact Name",
-    email: "Email",
-    phone: "Phone",
-    fixtureManufacturer: "Fixture Manufacturer",
-    fixtureType: "Fixture Type",
-    fixtureModel: "Fixture Model",
-    fixtureInputVoltage: "Fixture Input Voltage",
-    driverManufacturer: "Driver Manufacturer",
-    driverOutputType: "Driver Output Type",
-    driverModel: "Driver Model",
-    driverInputVoltage: "Driver Input Voltage",
-    applicationConditions: "Application Conditions",
-    issueTypes: "Issue Type",
-    dateFirstObserved: "Date First Observed",
-    repeatable: "Repeatable",
-    detailedDescription: "Detailed Description",
-    electricalInputVoltage: "Electrical Input Voltage",
-    requestedServices: "Requested Services",
-    expectedTurnaround: "Expected Turnaround Time",
-    priority: "Priority",
-    labTesting: "Lab Testing",
-    replacementInstalled: "Replacement Installed",
-  };
+  function showValidation(targetPage, missing, replace = false) {
+    if (targetPage !== page || !started) {
+      showPage(targetPage, { replace });
+      saveDraft(answers.current, targetPage);
+    } else if (replace) {
+      setCifLocation(targetPage, true);
+    }
+    setErrors(Object.fromEntries(missing.map((name) => [name, true])));
+    focusCifError(missing[0]);
+  }
 
-  const isEmpty = (value) => Array.isArray(value) ? value.length === 0 : !String(value || "").trim();
+  useEffect(() => {
+    function handlePopState() {
+      const hash = window.location.hash;
+      setConfirmFresh(false);
+      setConfirmSending(false);
+      setDeletionError(false);
+      if (hash === "#cif") {
+        setStarted(false);
+        setErrors({});
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return;
+      }
 
-  const validatePage = (targetPage = page) => {
-    const missing = {};
-    pageRequired[targetPage].forEach((field) => {
-      if (isEmpty(data[field])) missing[field] = true;
-    });
-    setErrors(missing);
-    const firstMissing = Object.keys(missing)[0];
-    if (firstMissing) {
-      setTimeout(() => document.getElementById(firstMissing)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+      const match = hash.match(/^#cif-page-([123])$/);
+      if (!match) return;
+      if (!hasStarted.current) {
+        setCifLocation(null, true);
+        return;
+      }
+
+      const targetPage = Number(match[1]) - 1;
+      const incomplete = firstIncompleteCifPage(answers.current, targetPage);
+      if (incomplete >= 0) {
+        showValidation(incomplete, missingCifFields(answers.current, incomplete), true);
+        return;
+      }
+      setErrors({});
+      showPage(targetPage);
+      if (currentDraft.current.kind === "ready" || targetPage > 0) saveDraft(answers.current, targetPage);
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  });
+
+  function startCif() {
+    hasStarted.current = true;
+    setSentConfirmed(false);
+    setErrors({});
+    showPage(0);
+  }
+
+  function resetAnswers() {
+    answers.current = initialCifData;
+    setData(initialCifData);
+    setErrors({});
+  }
+
+  function resumeCif() {
+    const { draft } = currentDraft.current;
+    hasStarted.current = true;
+    answers.current = draft.answers;
+    setData(draft.answers);
+    const incomplete = firstIncompleteCifPage(draft.answers, draft.page);
+    if (incomplete >= 0) {
+      const missing = missingCifFields(draft.answers, incomplete);
+      showPage(incomplete);
+      setErrors(Object.fromEntries(missing.map((name) => [name, true])));
+      focusCifError(missing[0]);
+    } else {
+      showPage(draft.page, { scrollTop: draft.scrollTop });
+    }
+    setStatus("restored");
+  }
+
+  function clearDraft() {
+    const { kind, raw } = currentDraft.current;
+    try {
+      if (kind !== "unavailable" && raw !== null) setDraft(removeCifDraft(raw));
+    } catch {
+      setDeletionError(true);
       return false;
     }
+    clearTimeout(statusTimer.current);
+    setDeletionError(false);
+    if (kind !== "unavailable") setStatus(null);
+    resetAnswers();
     return true;
+  }
+
+  function startFresh() {
+    if (!clearDraft()) return;
+    setConfirmFresh(false);
+    startCif();
+  }
+
+  function confirmCifSent() {
+    // An unreadable draft may predate this form and stays protected.
+    if (currentDraft.current.kind === "invalid") {
+      resetAnswers();
+    } else if (!clearDraft()) {
+      return;
+    }
+    hasStarted.current = false;
+    setConfirmSending(false);
+    setStarted(false);
+    setSentConfirmed(true);
+    setCifLocation(null, true);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  const update = (name, value) => {
+    const next = { ...answers.current, [name]: value };
+    answers.current = next;
+    setData(next);
+    setErrors((prev) => ({ ...prev, [name]: false }));
+    if (confirmSending) {
+      setConfirmSending(false);
+      setDeletionError(false);
+    }
+    saveDraft(next, page, Math.max(0, window.scrollY));
   };
 
   const nextPage = () => {
-    if (validatePage(page)) {
-      const next = Math.min(2, page + 1);
-      setPage(next);
-      pushCifHistory(next, true);
-      setErrors({});
-      setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
+    const missing = missingCifFields(data, page);
+    if (missing.length) {
+      showValidation(page, missing);
+      return;
     }
+    setErrors({});
+    showPage(page + 1);
+    saveDraft(data, page + 1);
   };
 
   const previousPage = () => {
-    const previous = Math.max(0, page - 1);
-    setPage(previous);
-    pushCifHistory(previous, true);
     setErrors({});
-    setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
+    showPage(page - 1);
+    saveDraft(data, page - 1);
   };
 
   const submitForm = () => {
-    if (!validatePage(2)) return;
+    const incomplete = firstIncompleteCifPage(data, cifRequiredFields.length);
+    if (incomplete >= 0) {
+      showValidation(incomplete, missingCifFields(data, incomplete));
+      return;
+    }
 
     const submittedDate = new Date().toLocaleDateString();
-    const body = `DavAri Solutions Customer Intake Form (CIF)\n\nSubmitted Date: ${submittedDate}\n\nCLIENT INFORMATION\nCompany Name: ${data.companyName}\nContact Name: ${data.contactName}\nPreferred Contact: ${data.preferredContact}\nEmail: ${data.email}\nPhone: ${data.phone}\n\nFIXTURE & CONTROL DETAILS\nManufacturer: ${data.fixtureManufacturer}\nFixture Type: ${data.fixtureType}\nModel: ${data.fixtureModel}\nInput Voltage: ${data.fixtureInputVoltage}\nIP Rating: ${data.ipRating}\nControl Type: ${data.controlType}\nControl Model: ${data.controlModel}\nMounting Type: ${data.mountingType}\n\nDRIVER INFORMATION\nManufacturer: ${data.driverManufacturer}\nOutput Type: ${data.driverOutputType}\nModel: ${data.driverModel}\nOutput Current/Voltage: ${data.driverOutput}\nInput Voltage: ${data.driverInputVoltage}\n# of Outputs per Driver: ${data.outputsPerDriver}\nDimming Method: ${data.dimmingMethod}\nLED Forward Voltage: ${data.ledForwardVoltage}\nCurrent Limiting on LED Load: ${data.currentLimiting}\n\nAPPLICATION / ENVIRONMENT\nApplication Conditions: ${data.applicationConditions.join(", ")}\nDaily Hours of Operation: ${data.dailyHours}\nGeographic Location: ${data.geographicLocation}\n\nISSUE DESCRIPTION\nIssue Types: ${data.issueTypes.join(", ")}${data.issueOther ? `, Other: ${data.issueOther}` : ""}\nDate First Observed: ${data.dateFirstObserved}\nFailure Rate: ${data.failureRate}\nRepeatable: ${data.repeatable}\nDetailed Description: ${data.detailedDescription}\n\nELECTRICAL & INSTALLATION\nInput Voltage: ${data.electricalInputVoltage}\nGrounding Condition: ${data.groundingCondition}\nLine Frequency: ${data.lineFrequency}\nRecent Electrical Events: ${data.recentElectricalEvents.join(", ")}\nSurge Protection: ${data.surgeProtection}\n\nTESTING & TROUBLESHOOTING\nLab Testing: ${data.labTesting}\nLab Results: ${data.labResults}\nReplacement Installed: ${data.replacementInstalled}\nReplacement Results: ${data.replacementResults}\n\nREQUESTED SERVICES\n${data.requestedServices.join(", ")}\nExpected Turnaround: ${data.expectedTurnaround}\nPriority: ${data.priority}\nAdditional Notes: ${data.additionalNotes}\n\nNote: This website form does not store responses. Please attach photos, labels, test data, or supporting files directly to this email before sending.`;
+    const body = `DavAri Solutions Customer Intake Form (CIF)\n\nSubmitted Date: ${submittedDate}\n\nCLIENT INFORMATION\nCompany Name: ${data.companyName}\nContact Name: ${data.contactName}\nPreferred Contact: ${data.preferredContact}\nEmail: ${data.email}\nPhone: ${data.phone}\n\nFIXTURE & CONTROL DETAILS\nManufacturer: ${data.fixtureManufacturer}\nFixture Type: ${data.fixtureType}\nModel: ${data.fixtureModel}\nInput Voltage: ${data.fixtureInputVoltage}\nIP Rating: ${data.ipRating}\nControl Type: ${data.controlType}\nControl Model: ${data.controlModel}\nMounting Type: ${data.mountingType}\n\nDRIVER INFORMATION\nManufacturer: ${data.driverManufacturer}\nOutput Type: ${data.driverOutputType}\nModel: ${data.driverModel}\nOutput Current/Voltage: ${data.driverOutput}\nInput Voltage: ${data.driverInputVoltage}\n# of Outputs per Driver: ${data.outputsPerDriver}\nDimming Method: ${data.dimmingMethod}\nLED Forward Voltage: ${data.ledForwardVoltage}\nCurrent Limiting on LED Load: ${data.currentLimiting}\n\nAPPLICATION / ENVIRONMENT\nApplication Conditions: ${data.applicationConditions.join(", ")}\nDaily Hours of Operation: ${data.dailyHours}\nGeographic Location: ${data.geographicLocation}\n\nISSUE DESCRIPTION\nIssue Types: ${data.issueTypes.join(", ")}${data.issueOther ? `, Other: ${data.issueOther}` : ""}\nDate First Observed: ${data.dateFirstObserved}\nFailure Rate: ${data.failureRate}\nRepeatable: ${data.repeatable}\nDetailed Description: ${data.detailedDescription}\n\nELECTRICAL & INSTALLATION\nInput Voltage: ${data.electricalInputVoltage}\nGrounding Condition: ${data.groundingCondition}\nLine Frequency: ${data.lineFrequency}\nRecent Electrical Events: ${data.recentElectricalEvents.join(", ")}\nSurge Protection: ${data.surgeProtection}\n\nTESTING & TROUBLESHOOTING\nLab Testing: ${data.labTesting}\nLab Results: ${data.labResults}\nReplacement Installed: ${data.replacementInstalled}\nReplacement Results: ${data.replacementResults}\n\nREQUESTED SERVICES\n${data.requestedServices.join(", ")}\nExpected Turnaround: ${data.expectedTurnaround}\nPriority: ${data.priority}\nAdditional Notes: ${data.additionalNotes}\n\nNote: Draft progress is saved in your browser when available. Please attach photos, labels, test data, or supporting files directly to this email before sending.`;
 
     const mailto = `mailto:info@davarisolutions.com?subject=${encodeURIComponent(`DavAri CIF Submission - ${data.companyName}`)}&body=${encodeURIComponent(body)}`;
+    setConfirmSending(true);
+    requestAnimationFrame(() => submissionPanel.current?.focus());
     window.location.href = mailto;
   };
 
@@ -571,14 +670,49 @@ function IntakeWorkflow({ onBack }) {
               <p className="mt-2 text-sm leading-6 text-slate-300">Most clients can complete it in one sitting if fixture and issue information is available.</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-              <div className="text-lg font-semibold">No saved progress</div>
-              <p className="mt-2 text-sm leading-6 text-slate-300">This form does not store information. If you leave or refresh, the form will not be saved.</p>
+              <div className="text-lg font-semibold">Save &amp; Resume</div>
+              <p className="mt-2 text-sm leading-6 text-slate-300">
+                Your progress is automatically saved in this browser. You can return later using the same device and browser profile to resume your form.
+              </p>
+              <p className="mt-2 text-sm leading-6 text-slate-300">
+                Saved drafts do not automatically transfer between devices. Clearing your browser data may remove your saved progress.
+              </p>
             </div>
           </div>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <button onClick={() => { setStarted(true); setPage(0); pushCifHistory(0, true); setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50); }} className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]">Start CIF</button>
-            <button onClick={onBack} className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Back to Website</button>
-          </div>
+          {sentConfirmed && <p role="status" className="mt-6 text-cyan-200">You confirmed that you sent your CIF.</p>}
+          {storage.kind === "ready" && (
+            <div className="mt-6"><CifSaveStatus status={status} savedAt={storage.draft.savedAt} /></div>
+          )}
+          {storage.kind === "invalid" && (
+            <p role="alert" className="mt-6 text-sm text-cyan-200">
+              This browser has a CIF draft that could not be read. Start fresh to remove it, or continue without saving to leave it in place.
+            </p>
+          )}
+          {storage.kind !== "invalid" && status === "error" && (
+            <p role="alert" className="mt-6 text-sm text-cyan-200">{cifStorageWarning}</p>
+          )}
+          {confirmFresh ? (
+            <section aria-labelledby="cif-fresh-heading" className="mt-8 rounded-2xl border border-cyan-300/20 bg-slate-950/60 p-5">
+              <h2 id="cif-fresh-heading" className="font-semibold">
+                Starting fresh will permanently delete your previously saved CIF draft. Do you want to continue?
+              </h2>
+              {deletionError && <p role="alert" className="mt-3 text-sm text-cyan-200">The saved draft could not be deleted. Try again or cancel.</p>}
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button onClick={startFresh} className={cifPrimary}>Start fresh</button>
+                <button onClick={() => { setConfirmFresh(false); setDeletionError(false); }} className={cifSecondary}>Cancel</button>
+              </div>
+            </section>
+          ) : (
+            <div className="mt-8 flex flex-wrap gap-4">
+              {storage.kind === "ready" && <button onClick={resumeCif} className={cifPrimary}>Resume saved form</button>}
+              {["ready", "invalid"].includes(storage.kind) && (
+                <button onClick={() => setConfirmFresh(true)} className={cifSecondary}>Start fresh</button>
+              )}
+              {storage.kind === "invalid" && <button onClick={startCif} className={cifPrimary}>Continue without saving</button>}
+              {["empty", "unavailable"].includes(storage.kind) && <button onClick={startCif} className={cifPrimary}>Start CIF</button>}
+              <button onClick={onBack} className={cifSecondary}>Back to Website</button>
+            </div>
+          )}
         </div>
       </main>
     );
@@ -591,6 +725,8 @@ function IntakeWorkflow({ onBack }) {
           <div className="text-sm uppercase tracking-[0.3em] text-cyan-300">Customer Intake Form</div>
           <div className="mt-2 text-2xl font-semibold">Page {page + 1} of 3</div>
           <p className="mt-2 text-sm text-slate-400">Required fields are marked with an asterisk. Missing required fields will be highlighted before you can continue.</p>
+          <CifSaveStatus status={status} savedAt={storage.draft?.savedAt} />
+          {status === "error" && <p className="mt-1 text-sm text-slate-300">{cifStorageWarning}</p>}
         </div>
         <button onClick={onBack} className="rounded-2xl border border-white/15 px-5 py-3 text-sm font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Back to Website</button>
       </div>
@@ -709,21 +845,39 @@ function IntakeWorkflow({ onBack }) {
                 <TextAreaField label="Additional Notes" name="additionalNotes" value={data.additionalNotes} onChange={update} rows={4} info={fieldHelp.additionalNotes} />
               </div>
               <div className="mt-6 rounded-2xl border border-cyan-300/15 bg-cyan-300/10 p-5 text-sm leading-6 text-slate-300">
-                No information is stored by this website. Submitting opens your email client with the completed CIF details. Attach photos, fixture labels, test data, or other supporting files to that email before sending.
+                Draft progress is saved in this browser when available. Submitting opens your email client with the completed CIF details. Attach photos, fixture labels, test data, or other supporting files to that email before sending.
               </div>
             </section>
           </div>
         )}
 
+        {confirmSending && (
+          <section
+            ref={submissionPanel}
+            tabIndex={-1}
+            aria-labelledby="cif-send-heading"
+            className="mt-8 rounded-2xl border border-cyan-300/20 bg-slate-950/60 p-5"
+          >
+            <h2 id="cif-send-heading" className="text-lg font-semibold">Send your prepared email</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Send the prepared CIF email from your email application. This website cannot verify delivery. If you have sent it, you can confirm that below to remove this form’s saved draft.
+            </p>
+            {deletionError && <p role="alert" className="mt-3 text-sm text-cyan-200">The saved draft could not be deleted. Try again or keep your saved draft.</p>}
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button onClick={confirmCifSent} className={cifPrimary}>I have successfully sent my CIF</button>
+              <button onClick={() => { setConfirmSending(false); setDeletionError(false); }} className={cifSecondary}>Keep my saved draft</button>
+            </div>
+          </section>
+        )}
         <div className="mt-10 flex flex-wrap justify-between gap-4 border-t border-white/10 pt-6">
           <div className="flex gap-3">
-            {page > 0 && <button onClick={previousPage} className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Back</button>}
+            {page > 0 && <button onClick={() => { setConfirmSending(false); setDeletionError(false); previousPage(); }} className={cifSecondary}>Back</button>}
             <button onClick={onBack} className="rounded-2xl border border-white/15 px-6 py-3 font-medium text-white transition hover:border-cyan-300 hover:text-cyan-300">Exit CIF</button>
           </div>
           {page < 2 ? (
             <button onClick={nextPage} className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]">Next</button>
           ) : (
-            <button onClick={submitForm} className="rounded-2xl bg-cyan-300 px-6 py-3 font-medium text-slate-950 transition hover:scale-[1.02]">Submit CIF by Email</button>
+            !confirmSending && <button onClick={submitForm} className={cifPrimary}>Submit CIF by Email</button>
           )}
         </div>
       </div>
@@ -1458,7 +1612,7 @@ export default function App() {
             <div className="mt-10 rounded-[2rem] border border-cyan-300/15 bg-gradient-to-r from-cyan-400/8 via-white/0 to-blue-400/8 p-6">
               <div className="text-lg font-semibold">Start with the intake form</div>
               <p className="mt-3 max-w-3xl leading-7 text-slate-300">
-                Complete the Customer Intake Form (CIF) online in one sitting, or download the PDF version if you prefer to complete it offline.
+                Complete the Customer Intake Form (CIF) online with Save &amp; Resume, or download the PDF version if you prefer to complete it offline.
               </p>
               <div className="mt-5 flex flex-wrap gap-4">
                 <CompleteCIFButton variant="secondary" onClick={openIntake} />
